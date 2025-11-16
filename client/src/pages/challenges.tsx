@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountSelector } from "@/components/account-selector";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Calendar, Target, TrendingUp, CheckCircle2 } from "lucide-react";
+import { Calendar, Target, TrendingUp, CheckCircle2, Trophy } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 

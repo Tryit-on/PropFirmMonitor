@@ -59,9 +59,17 @@ export default function NewAccount() {
   const createAccountMutation = useMutation({
     mutationFn: async (data: z.infer<typeof formSchema>) => {
       const payload = {
-        ...data,
-        phase: data.phase ? parseInt(data.phase) : null,
-        daysRemaining: data.daysRemaining ? parseInt(data.daysRemaining) : null,
+        name: data.name,
+        propFirm: data.propFirm,
+        accountType: data.accountType,
+        status: data.status,
+        initialBalance: data.initialBalance,
+        currentBalance: data.currentBalance,
+        maxDailyLoss: data.maxDailyLoss,
+        maxTotalDrawdown: data.maxTotalDrawdown,
+        profitTarget: data.profitTarget && data.profitTarget !== "" ? data.profitTarget : null,
+        phase: data.phase && data.phase !== "" ? parseInt(data.phase) : null,
+        daysRemaining: data.daysRemaining && data.daysRemaining !== "" ? parseInt(data.daysRemaining) : null,
       };
       return await apiRequest("POST", "/api/accounts", payload);
     },
