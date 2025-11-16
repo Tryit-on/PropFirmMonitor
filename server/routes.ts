@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertAccountSchema, insertTradeSchema, insertChallengeSchema, insertAiWarningSchema } from "@shared/schema";
 import { analyzeRisk } from "./openai-service";
+import { calculateAccountMetrics } from "./metrics-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Account routes
@@ -229,6 +230,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error dismissing warning:", error);
       res.status(500).json({ error: "Failed to dismiss warning" });
+    }
+  });
+
+  // Metrics routes
+  app.get("/api/metrics/:accountId", async (req, res) => {
+    try {
+      const account = await storage.getAccount(req.params.accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      const trades = await storage.getTrades(req.params.accountId);
+      const metrics = calculateAccountMetrics(account, trades);
+      
+      res.json(metrics);
+    } catch (error) {
+      console.error("Error calculating metrics:", error);
+      res.status(500).json({ error: "Failed to calculate metrics" });
     }
   });
 

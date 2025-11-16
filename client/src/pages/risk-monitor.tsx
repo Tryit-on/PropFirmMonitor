@@ -1,16 +1,47 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Account, Trade, AiWarning } from "@shared/schema";
 import { DrawdownProgress } from "@/components/drawdown-progress";
 import { AiWarningCard } from "@/components/ai-warning-card";
+import { apiRequest } from "@/lib/queryClient";
 import { AccountSelector } from "@/components/account-selector";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CheckCircle2, XCircle, AlertTriangle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
+interface AccountMetrics {
+  currentBalance: number;
+  initialBalance: number;
+  totalProfitLoss: number;
+  totalProfitLossPercent: number;
+  dailyDrawdown: number;
+  dailyDrawdownPercent: number;
+  totalDrawdown: number;
+  totalDrawdownPercent: number;
+  maxDailyLoss: number;
+  maxTotalDrawdown: number;
+  totalTrades: number;
+  openTrades: number;
+  closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: number;
+  profitFactor: number;
+  expectancy: number;
+  avgWin: number;
+  avgLoss: number;
+  largestWin: number;
+  largestLoss: number;
+  riskRewardRatio: number;
+  dailyTradesCount: number;
+  equityCurve: Array<{ date: string; balance: number }>;
+}
+
 export default function RiskMonitor() {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: accounts = [], isLoading: accountsLoading } = useQuery<Account[]>({
     queryKey: ["/api/accounts"],
@@ -21,35 +52,40 @@ export default function RiskMonitor() {
     enabled: !!selectedAccountId,
   });
 
+  const { data: metrics } = useQuery<AccountMetrics>({
+    queryKey: [`/api/metrics/${selectedAccountId}`],
+    enabled: !!selectedAccountId,
+  });
+
   const { data: warnings = [] } = useQuery<AiWarning[]>({
     queryKey: ["/api/warnings", { accountId: selectedAccountId }],
     enabled: !!selectedAccountId,
   });
 
+  const dismissWarningMutation = useMutation({
+    mutationFn: async (warningId: string) => {
+      return await apiRequest("PUT", `/api/warnings/${warningId}/dismiss`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/warnings"] });
+    },
+  });
+
+  const generateWarningsMutation = useMutation({
+    mutationFn: async (accountId: string) => {
+      return await apiRequest("POST", `/api/warnings/generate/${accountId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/warnings"] });
+    },
+  });
+
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
 
-  const calculateDrawdown = () => {
-    if (!selectedAccount) return { daily: 0, total: 0 };
-    
-    const closedTrades = trades.filter((t) => t.status === "closed");
-    const totalPL = closedTrades.reduce((sum, t) => sum + parseFloat(t.profitLoss || "0"), 0);
-    const currentBalance = parseFloat(selectedAccount.currentBalance);
-    const initialBalance = parseFloat(selectedAccount.initialBalance);
-    
-    const dailyTrades = closedTrades.filter((t) => {
-      const tradeDate = new Date(t.closedAt!);
-      const today = new Date();
-      return tradeDate.toDateString() === today.toDateString();
-    });
-    const dailyPL = dailyTrades.reduce((sum, t) => sum + parseFloat(t.profitLoss || "0"), 0);
-    
-    return {
-      daily: Math.abs(Math.min(dailyPL, 0)),
-      total: Math.abs(initialBalance - currentBalance),
-    };
-  };
-
-  const drawdown = selectedAccount ? calculateDrawdown() : null;
+  const drawdown = metrics ? {
+    daily: metrics.dailyDrawdown,
+    total: metrics.totalDrawdown,
+  } : null;
 
   const ruleCompliance = selectedAccount ? [
     {
@@ -154,10 +190,22 @@ export default function RiskMonitor() {
 
           <Card data-testid="card-ai-warnings">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                AI Risk Warnings
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5" />
+                  AI Risk Warnings
+                </CardTitle>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => selectedAccountId && generateWarningsMutation.mutate(selectedAccountId)}
+                  disabled={generateWarningsMutation.isPending}
+                  data-testid="button-generate-warnings"
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${generateWarningsMutation.isPending ? 'animate-spin' : ''}`} />
+                  {generateWarningsMutation.isPending ? "Analyzing..." : "Analyze Risk"}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -170,7 +218,11 @@ export default function RiskMonitor() {
                   warnings
                     .filter((w) => !w.dismissed)
                     .map((warning) => (
-                      <AiWarningCard key={warning.id} warning={warning} />
+                      <AiWarningCard 
+                        key={warning.id} 
+                        warning={warning} 
+                        onDismiss={(id) => dismissWarningMutation.mutate(id)}
+                      />
                     ))
                 )}
               </div>

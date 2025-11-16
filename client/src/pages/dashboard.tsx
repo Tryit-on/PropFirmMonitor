@@ -5,9 +5,37 @@ import { EquityCurveChart } from "@/components/equity-curve-chart";
 import { TradesTable } from "@/components/trades-table";
 import { AccountSelector } from "@/components/account-selector";
 import { TradeEntryDialog } from "@/components/trade-entry-dialog";
-import { DollarSign, TrendingUp, Target, Activity } from "lucide-react";
+import { DollarSign, TrendingUp, Target, Activity, Percent, TrendingDown } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+
+interface AccountMetrics {
+  currentBalance: number;
+  initialBalance: number;
+  totalProfitLoss: number;
+  totalProfitLossPercent: number;
+  dailyDrawdown: number;
+  dailyDrawdownPercent: number;
+  totalDrawdown: number;
+  totalDrawdownPercent: number;
+  maxDailyLoss: number;
+  maxTotalDrawdown: number;
+  totalTrades: number;
+  openTrades: number;
+  closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: number;
+  profitFactor: number;
+  expectancy: number;
+  avgWin: number;
+  avgLoss: number;
+  largestWin: number;
+  largestLoss: number;
+  riskRewardRatio: number;
+  dailyTradesCount: number;
+  equityCurve: Array<{ date: string; balance: number }>;
+}
 
 export default function Dashboard() {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
@@ -21,25 +49,12 @@ export default function Dashboard() {
     enabled: !!selectedAccountId,
   });
 
+  const { data: metrics, isLoading: metricsLoading } = useQuery<AccountMetrics>({
+    queryKey: [`/api/metrics/${selectedAccountId}`],
+    enabled: !!selectedAccountId,
+  });
+
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
-
-  const calculateMetrics = () => {
-    const closedTrades = trades.filter((t) => t.status === "closed");
-    const totalPL = closedTrades.reduce((sum, t) => sum + parseFloat(t.profitLoss || "0"), 0);
-    const winningTrades = closedTrades.filter((t) => parseFloat(t.profitLoss || "0") > 0);
-    const winRate = closedTrades.length > 0 ? (winningTrades.length / closedTrades.length) * 100 : 0;
-    const dailyPL = closedTrades
-      .filter((t) => {
-        const tradeDate = new Date(t.closedAt!);
-        const today = new Date();
-        return tradeDate.toDateString() === today.toDateString();
-      })
-      .reduce((sum, t) => sum + parseFloat(t.profitLoss || "0"), 0);
-
-    return { totalPL, winRate, dailyPL, closedTradesCount: closedTrades.length };
-  };
-
-  const metrics = selectedAccount ? calculateMetrics() : null;
 
   if (accountsLoading) {
     return (
@@ -89,30 +104,59 @@ export default function Dashboard() {
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <MetricCard
-              title="Daily P&L"
-              value={`$${metrics.dailyPL.toFixed(2)}`}
-              subtitle="Today's performance"
+              title="Total P&L"
+              value={`$${metrics.totalProfitLoss.toFixed(2)}`}
+              subtitle={`${metrics.totalProfitLossPercent >= 0 ? '+' : ''}${metrics.totalProfitLossPercent.toFixed(2)}%`}
               icon={<DollarSign className="h-4 w-4" />}
-              valueColor={metrics.dailyPL >= 0 ? "text-chart-2" : "text-destructive"}
+              valueColor={metrics.totalProfitLoss >= 0 ? "text-chart-2" : "text-destructive"}
             />
             <MetricCard
-              title="Total P&L"
-              value={`$${metrics.totalPL.toFixed(2)}`}
-              subtitle={`${metrics.closedTradesCount} trades closed`}
-              icon={<TrendingUp className="h-4 w-4" />}
-              valueColor={metrics.totalPL >= 0 ? "text-chart-2" : "text-destructive"}
+              title="Current Balance"
+              value={`$${metrics.currentBalance.toLocaleString()}`}
+              subtitle={selectedAccount.propFirm}
+              icon={<Activity className="h-4 w-4" />}
             />
             <MetricCard
               title="Win Rate"
               value={`${metrics.winRate.toFixed(1)}%`}
-              subtitle="Overall success rate"
+              subtitle={`${metrics.closedTrades} trades`}
               icon={<Target className="h-4 w-4" />}
             />
             <MetricCard
-              title="Current Balance"
-              value={`$${parseFloat(selectedAccount.currentBalance).toLocaleString()}`}
-              subtitle={selectedAccount.propFirm}
-              icon={<Activity className="h-4 w-4" />}
+              title="Profit Factor"
+              value={metrics.profitFactor.toFixed(2)}
+              subtitle={`Expectancy: $${metrics.expectancy.toFixed(2)}`}
+              icon={<TrendingUp className="h-4 w-4" />}
+              valueColor={metrics.profitFactor >= 1.5 ? "text-chart-2" : metrics.profitFactor >= 1 ? "text-chart-4" : "text-destructive"}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              title="Daily Drawdown"
+              value={`$${metrics.dailyDrawdown.toFixed(2)}`}
+              subtitle={`${metrics.dailyDrawdownPercent.toFixed(1)}% of $${metrics.maxDailyLoss}`}
+              icon={<TrendingDown className="h-4 w-4" />}
+              valueColor={metrics.dailyDrawdownPercent > 80 ? "text-destructive" : metrics.dailyDrawdownPercent > 50 ? "text-chart-4" : "text-muted-foreground"}
+            />
+            <MetricCard
+              title="Total Drawdown"
+              value={`$${metrics.totalDrawdown.toFixed(2)}`}
+              subtitle={`${metrics.totalDrawdownPercent.toFixed(1)}% of $${metrics.maxTotalDrawdown}`}
+              icon={<TrendingDown className="h-4 w-4" />}
+              valueColor={metrics.totalDrawdownPercent > 80 ? "text-destructive" : metrics.totalDrawdownPercent > 50 ? "text-chart-4" : "text-muted-foreground"}
+            />
+            <MetricCard
+              title="Avg Win / Loss"
+              value={`$${metrics.avgWin.toFixed(2)} / $${metrics.avgLoss.toFixed(2)}`}
+              subtitle={`R:R ${metrics.riskRewardRatio.toFixed(2)}`}
+              icon={<Percent className="h-4 w-4" />}
+            />
+            <MetricCard
+              title="Largest Win / Loss"
+              value={`$${metrics.largestWin.toFixed(2)} / $${metrics.largestLoss.toFixed(2)}`}
+              subtitle={`${metrics.winningTrades}W / ${metrics.losingTrades}L`}
+              icon={<TrendingUp className="h-4 w-4" />}
             />
           </div>
 
