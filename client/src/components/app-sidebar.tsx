@@ -1,4 +1,4 @@
-import { LayoutDashboard, Shield, Trophy, Calculator, BarChart3, Settings, Plus } from "lucide-react";
+import { LayoutDashboard, Shield, Trophy, Calculator, BarChart3, Settings, Plus, Plug } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -39,6 +39,11 @@ const navItems = [
     title: "Accounts",
     url: "/accounts",
     icon: BarChart3,
+  },
+  {
+    title: "Integrations",
+    url: "/integrations",
+    icon: Plug,
   },
   {
     title: "Settings",

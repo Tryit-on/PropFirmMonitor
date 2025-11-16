@@ -262,6 +262,141 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // MT4/MT5 Webhook endpoint
+  app.post("/api/webhook/mt4/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const { symbol, direction, lotSize, entryPrice, status } = req.body;
+
+      // Validate required fields
+      if (!symbol || !direction || !lotSize || !entryPrice) {
+        return res.status(400).json({ 
+          error: "Missing required fields",
+          required: ["symbol", "direction", "lotSize", "entryPrice"],
+        });
+      }
+
+      // Verify account exists
+      const account = await storage.getAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      // Validate numeric fields
+      const numLotSize = parseFloat(lotSize.toString());
+      const numEntryPrice = parseFloat(entryPrice.toString());
+      if (isNaN(numLotSize) || isNaN(numEntryPrice)) {
+        return res.status(400).json({ error: "Invalid numeric values for lotSize or entryPrice" });
+      }
+
+      // Validate and normalize payload
+      const validated = insertTradeSchema.parse({
+        accountId,
+        symbol: symbol,
+        direction: direction,
+        lotSize: numLotSize.toString(),
+        entryPrice: numEntryPrice.toString(),
+        exitPrice: req.body.exitPrice ? parseFloat(req.body.exitPrice).toString() : undefined,
+        stopLoss: req.body.stopLoss ? parseFloat(req.body.stopLoss).toString() : undefined,
+        takeProfit: req.body.takeProfit ? parseFloat(req.body.takeProfit).toString() : undefined,
+        profitLoss: req.body.profitLoss ? parseFloat(req.body.profitLoss).toString() : undefined,
+        status: status || "open",
+        openedAt: req.body.openedAt ? new Date(req.body.openedAt) : new Date(),
+        closedAt: req.body.closedAt ? new Date(req.body.closedAt) : undefined,
+      });
+
+      const trade = await storage.createTrade(validated);
+
+      // Update account balance if trade is closed
+      if (validated.status === "closed" && validated.profitLoss) {
+        try {
+          const profitLossValue = parseFloat(validated.profitLoss);
+          if (!isNaN(profitLossValue) && isFinite(profitLossValue)) {
+            const currentBalanceValue = parseFloat(account.currentBalance);
+            const newBalance = (currentBalanceValue + profitLossValue).toString();
+            
+            await storage.updateAccount(accountId, {
+              currentBalance: newBalance,
+            });
+          } else {
+            console.warn("Invalid profitLoss value, skipping balance update");
+          }
+        } catch (balanceError) {
+          console.error("Error updating account balance:", balanceError);
+          // Continue - trade is created but balance update failed
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        trade,
+        message: "Trade synced successfully",
+      });
+    } catch (error) {
+      console.error("Error processing MT4 webhook:", error);
+      if (error instanceof Error && error.message.includes("parse")) {
+        return res.status(400).json({ error: "Invalid trade data format" });
+      }
+      res.status(500).json({ error: "Failed to process trade data" });
+    }
+  });
+
+  // TradingView / cTrader Webhook endpoint
+  app.post("/api/webhook/tradingview/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const { ticker, action, price } = req.body;
+
+      // Validate required fields
+      if (!ticker || !action || !price) {
+        return res.status(400).json({ 
+          error: "Missing required fields",
+          required: ["ticker", "action", "price"],
+        });
+      }
+
+      // Verify account exists
+      const account = await storage.getAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      // Validate numeric fields
+      const numPrice = parseFloat(price.toString());
+      const numContracts = req.body.contracts ? parseFloat(req.body.contracts.toString()) : 1;
+      if (isNaN(numPrice) || isNaN(numContracts)) {
+        return res.status(400).json({ error: "Invalid numeric values for price or contracts" });
+      }
+
+      // Validate and normalize payload
+      const validated = insertTradeSchema.parse({
+        accountId,
+        symbol: ticker,
+        direction: action?.toLowerCase() === "buy" || action?.toLowerCase() === "long" ? "buy" : "sell",
+        lotSize: numContracts.toString(),
+        entryPrice: numPrice.toString(),
+        stopLoss: req.body.sl ? parseFloat(req.body.sl).toString() : undefined,
+        takeProfit: req.body.tp ? parseFloat(req.body.tp).toString() : undefined,
+        status: "open",
+        openedAt: new Date(),
+      });
+
+      const trade = await storage.createTrade(validated);
+
+      res.status(201).json({
+        success: true,
+        trade,
+        message: "Trade synced from TradingView successfully",
+      });
+    } catch (error) {
+      console.error("Error processing TradingView webhook:", error);
+      if (error instanceof Error && error.message.includes("parse")) {
+        return res.status(400).json({ error: "Invalid trade data format" });
+      }
+      res.status(500).json({ error: "Failed to process trade data" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
