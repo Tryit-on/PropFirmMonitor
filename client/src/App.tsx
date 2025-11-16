@@ -13,6 +13,7 @@ import Calculators from "@/pages/calculators";
 import Accounts from "@/pages/accounts";
 import Settings from "@/pages/settings";
 import NewAccount from "@/pages/new-account";
+import AccountSettings from "@/pages/account-settings";
 import { useEffect } from "react";
 
 function Router() {
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/challenges" component={Challenges} />
       <Route path="/calculators" component={Calculators} />
       <Route path="/accounts" component={Accounts} />
+      <Route path="/account/:id/settings" component={AccountSettings} />
       <Route path="/settings" component={Settings} />
       <Route path="/new-account" component={NewAccount} />
       <Route component={NotFound} />

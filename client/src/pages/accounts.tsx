@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Eye, Plus, Grid3X3, List, TrendingUp, TrendingDown } from "lucide-react";
+import { Eye, Plus, Grid3X3, List, TrendingUp, TrendingDown, Settings as SettingsIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -236,12 +236,19 @@ export default function Accounts() {
                   </div>
                 </div>
 
-                <Link href="/">
-                  <Button variant="outline" className="w-full" size="sm" data-testid={`button-view-${account.id}`}>
-                    <Eye className="h-3 w-3 mr-2" />
-                    View Details
-                  </Button>
-                </Link>
+                <div className="flex gap-2">
+                  <Link href="/" className="flex-1">
+                    <Button variant="outline" className="w-full" size="sm" data-testid={`button-view-${account.id}`}>
+                      <Eye className="h-3 w-3 mr-2" />
+                      View
+                    </Button>
+                  </Link>
+                  <Link href={`/account/${account.id}/settings`}>
+                    <Button variant="ghost" size="sm" data-testid={`button-settings-${account.id}`}>
+                      <SettingsIcon className="h-3 w-3" />
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -310,11 +317,18 @@ export default function Accounts() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Link href="/">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </Link>
+                    <div className="flex gap-1">
+                      <Link href="/">
+                        <Button variant="ghost" size="sm" data-testid={`button-view-${account.id}`}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                      <Link href={`/account/${account.id}/settings`}>
+                        <Button variant="ghost" size="sm" data-testid={`button-settings-${account.id}`}>
+                          <SettingsIcon className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
