@@ -7,14 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Copy, Download, ExternalLink, Check } from "lucide-react";
+import { Copy, Download, Check, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Integrations() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
-  const [copiedMT4, setCopiedMT4] = useState(false);
-  const [copiedTV, setCopiedTV] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: accounts = [] } = useQuery<Account[]>({
@@ -29,17 +28,23 @@ export default function Integrations() {
     ? `${baseUrl}/api/webhook/mt4/${selectedAccountId}`
     : "Select an account to generate webhook URL";
 
+  const mt5WebhookUrl = selectedAccountId 
+    ? `${baseUrl}/api/webhook/mt4/${selectedAccountId}`
+    : "Select an account to generate webhook URL";
+
   const tvWebhookUrl = selectedAccountId 
     ? `${baseUrl}/api/webhook/tradingview/${selectedAccountId}`
     : "Select an account to generate webhook URL";
 
-  const copyToClipboard = async (text: string, type: "mt4" | "tv") => {
+  const tradovateWebhookUrl = selectedAccountId 
+    ? `${baseUrl}/api/webhook/tradovate/${selectedAccountId}`
+    : "Select an account to generate webhook URL";
+
+  const copyToClipboard = async (text: string, type: string) => {
     try {
-      // Try modern clipboard API first
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
       } else {
-        // Fallback for non-HTTPS contexts
         const textarea = document.createElement("textarea");
         textarea.value = text;
         textarea.style.position = "fixed";
@@ -50,13 +55,8 @@ export default function Integrations() {
         document.body.removeChild(textarea);
       }
 
-      if (type === "mt4") {
-        setCopiedMT4(true);
-        setTimeout(() => setCopiedMT4(false), 2000);
-      } else {
-        setCopiedTV(true);
-        setTimeout(() => setCopiedTV(false), 2000);
-      }
+      setCopiedUrl(type);
+      setTimeout(() => setCopiedUrl(null), 2000);
       
       toast({
         title: "Copied!",
@@ -72,16 +72,21 @@ export default function Integrations() {
     }
   };
 
-  const downloadMT4EA = () => {
+  const downloadEA = (type: "mt4" | "mt5") => {
     const link = document.createElement("a");
-    link.href = "/mt4_propwatch_ea.mq4";
-    link.download = "PropWatch_TradeSync_EA.mq4";
+    if (type === "mt4") {
+      link.href = "/mt4_propwatch_ea.mq4";
+      link.download = "PropWatch_TradeSync_EA.mq4";
+    } else {
+      link.href = "/mt5_propwatch_ea.mq5";
+      link.download = "PropWatch_TradeSync_EA.mq5";
+    }
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     toast({
       title: "Downloaded",
-      description: "MT4 Expert Advisor downloaded successfully",
+      description: `${type.toUpperCase()} Expert Advisor downloaded successfully`,
     });
   };
 
@@ -121,50 +126,53 @@ export default function Integrations() {
       </Card>
 
       <Tabs defaultValue="mt4" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="mt4">MT4 / MT5</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="mt4">MT4</TabsTrigger>
+          <TabsTrigger value="mt5">MT5</TabsTrigger>
           <TabsTrigger value="tradingview">TradingView</TabsTrigger>
+          <TabsTrigger value="tradovate">Tradovate</TabsTrigger>
           <TabsTrigger value="ctrader">cTrader</TabsTrigger>
         </TabsList>
 
+        {/* MT4 Tab */}
         <TabsContent value="mt4" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <CardTitle>MT4 / MT5 Integration</CardTitle>
+                  <CardTitle>MetaTrader 4 Integration</CardTitle>
                   <CardDescription className="mt-2">
-                    Install our Expert Advisor to automatically sync all your trades
+                    Install our Expert Advisor to automatically sync all your MT4 trades
                   </CardDescription>
                 </div>
-                <Badge variant="default">Automated</Badge>
+                <Badge variant="default">Forex / CFD</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-medium mb-3">Step 1: Download Expert Advisor</h3>
-                  <Button onClick={downloadMT4EA} data-testid="button-download-ea">
+                  <Button onClick={() => downloadEA("mt4")} data-testid="button-download-mt4-ea">
                     <Download className="h-4 w-4 mr-2" />
-                    Download PropWatch EA
+                    Download MT4 EA (.mq4)
                   </Button>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-medium mb-3">Step 2: Install in MT4/MT5</h3>
+                  <h3 className="text-sm font-medium mb-3">Step 2: Install in MT4</h3>
                   <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                    <li>Open MT4/MT5 terminal</li>
+                    <li>Open MT4 terminal</li>
                     <li>Click File → Open Data Folder</li>
-                    <li>Navigate to MQL4 → Experts (or MQL5 → Experts)</li>
+                    <li>Navigate to MQL4 → Experts</li>
                     <li>Copy the downloaded .mq4 file to this folder</li>
-                    <li>Restart MT4/MT5 or click Refresh in Navigator panel</li>
+                    <li>Restart MT4 or click Refresh in Navigator panel</li>
                   </ol>
                 </div>
 
                 <div>
                   <h3 className="text-sm font-medium mb-3">Step 3: Configure Webhook URL</h3>
                   <div className="space-y-2">
-                    <Label>Your Webhook URL</Label>
+                    <Label>Your MT4 Webhook URL</Label>
                     <div className="flex gap-2">
                       <Input
                         value={mt4WebhookUrl}
@@ -179,7 +187,7 @@ export default function Integrations() {
                         disabled={!selectedAccountId}
                         data-testid="button-copy-mt4"
                       >
-                        {copiedMT4 ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {copiedUrl === "mt4" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -191,9 +199,9 @@ export default function Integrations() {
                 <div>
                   <h3 className="text-sm font-medium mb-3">Step 4: Enable WebRequest</h3>
                   <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                    <li>In MT4/MT5, go to Tools → Options → Expert Advisors</li>
+                    <li>In MT4, go to Tools → Options → Expert Advisors</li>
                     <li>Check "Allow WebRequest for listed URLs"</li>
-                    <li>Add: {baseUrl}</li>
+                    <li>Add: {baseUrl || "your-app-url"}</li>
                     <li>Click OK</li>
                   </ol>
                 </div>
@@ -212,10 +220,108 @@ export default function Integrations() {
           </Card>
         </TabsContent>
 
+        {/* MT5 Tab */}
+        <TabsContent value="mt5" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <CardTitle>MetaTrader 5 Integration</CardTitle>
+                  <CardDescription className="mt-2">
+                    Install our Expert Advisor to automatically sync all your MT5 trades
+                  </CardDescription>
+                </div>
+                <Badge variant="default">Forex / Stocks / Futures</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Step 1: Download Expert Advisor</h3>
+                  <Button onClick={() => downloadEA("mt5")} data-testid="button-download-mt5-ea">
+                    <Download className="h-4 w-4 mr-2" />
+                    Download MT5 EA (.mq5)
+                  </Button>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Step 2: Install in MT5</h3>
+                  <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                    <li>Open MT5 terminal</li>
+                    <li>Click File → Open Data Folder</li>
+                    <li>Navigate to MQL5 → Experts</li>
+                    <li>Copy the downloaded .mq5 file to this folder</li>
+                    <li>Open MetaEditor and compile the EA (F7)</li>
+                    <li>Restart MT5 or click Refresh in Navigator panel</li>
+                  </ol>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Step 3: Configure Webhook URL</h3>
+                  <div className="space-y-2">
+                    <Label>Your MT5 Webhook URL</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={mt5WebhookUrl}
+                        readOnly
+                        className="font-mono text-xs"
+                        data-testid="input-mt5-webhook"
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => copyToClipboard(mt5WebhookUrl, "mt5")}
+                        disabled={!selectedAccountId}
+                        data-testid="button-copy-mt5"
+                      >
+                        {copiedUrl === "mt5" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Paste this URL into the EA settings (WebhookURL parameter)
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Step 4: Enable WebRequest</h3>
+                  <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                    <li>In MT5, go to Tools → Options → Expert Advisors</li>
+                    <li>Check "Allow WebRequest for listed URLs"</li>
+                    <li>Add: {baseUrl || "your-app-url"}</li>
+                    <li>Click OK</li>
+                  </ol>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Step 5: Attach EA to Chart</h3>
+                  <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                    <li>Drag PropWatch EA from Navigator onto any chart</li>
+                    <li>In the "Common" tab, enable "Allow Algo Trading"</li>
+                    <li>In the "Inputs" tab, paste your webhook URL</li>
+                    <li>Click OK</li>
+                    <li>Verify the EA icon appears in top-right corner</li>
+                  </ol>
+                </div>
+
+                <div className="bg-blue-500/10 border border-blue-500/20 rounded-md p-4">
+                  <p className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                    MT5 Supports More Markets
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    MT5 can track Forex, Stocks, Futures, and CFDs from a single platform
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TradingView Tab */}
         <TabsContent value="tradingview" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <CardTitle>TradingView Alerts</CardTitle>
                   <CardDescription className="mt-2">
@@ -245,7 +351,7 @@ export default function Integrations() {
                         disabled={!selectedAccountId}
                         data-testid="button-copy-tv"
                       >
-                        {copiedTV ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {copiedUrl === "tv" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                       </Button>
                     </div>
                   </div>
@@ -267,15 +373,15 @@ export default function Integrations() {
                   <p className="text-sm text-muted-foreground mb-2">
                     Use this JSON format in your alert message:
                   </p>
-                  <div className="bg-muted p-3 rounded-md font-mono text-xs">
-                    {`{
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`{
   "ticker": "{{ticker}}",
   "action": "buy",
   "contracts": 0.01,
   "price": {{close}},
   "sl": {{low}},
   "tp": {{high}}
-}`}
+}`}</pre>
                   </div>
                 </div>
 
@@ -292,35 +398,192 @@ export default function Integrations() {
           </Card>
         </TabsContent>
 
+        {/* Tradovate Tab */}
+        <TabsContent value="tradovate" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <CardTitle>Tradovate Integration</CardTitle>
+                  <CardDescription className="mt-2">
+                    Sync your futures trades from Tradovate to PropWatch
+                  </CardDescription>
+                </div>
+                <Badge variant="default">Futures</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Your Tradovate Webhook URL</h3>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input
+                        value={tradovateWebhookUrl}
+                        readOnly
+                        className="font-mono text-xs"
+                        data-testid="input-tradovate-webhook"
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => copyToClipboard(tradovateWebhookUrl, "tradovate")}
+                        disabled={!selectedAccountId}
+                        data-testid="button-copy-tradovate"
+                      >
+                        {copiedUrl === "tradovate" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Integration Options</h3>
+                  <div className="space-y-3">
+                    <div className="bg-muted/50 p-4 rounded-md">
+                      <p className="text-sm font-medium">Option 1: Use a Webhook Service</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Services like PickMyTrade or AlertDragon can bridge TradingView to Tradovate 
+                        and also send webhooks to PropWatch for tracking.
+                      </p>
+                    </div>
+                    <div className="bg-muted/50 p-4 rounded-md">
+                      <p className="text-sm font-medium">Option 2: Custom Integration</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Build a custom script using Tradovate's API that sends trade data to our webhook.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Webhook Payload Format</h3>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Send trade data in this JSON format:
+                  </p>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`{
+  "symbol": "MES",
+  "action": "buy",
+  "quantity": 1,
+  "price": 4500.25,
+  "sl": 4490.00,
+  "tp": 4520.00,
+  "status": "open"
+}`}</pre>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">For Closed Trades</h3>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`{
+  "symbol": "MES",
+  "action": "buy",
+  "quantity": 1,
+  "price": 4500.25,
+  "exitPrice": 4515.50,
+  "profitLoss": 305.00,
+  "status": "closed"
+}`}</pre>
+                  </div>
+                </div>
+
+                <div className="bg-orange-500/10 border border-orange-500/20 rounded-md p-4">
+                  <p className="text-sm font-medium text-orange-700 dark:text-orange-400">
+                    Tradovate API Access Required
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Tradovate API access costs $29.99/month and requires a funded live account.
+                    Consider using a webhook bridge service for easier setup.
+                  </p>
+                  <a 
+                    href="https://api.tradovate.com/" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline inline-flex items-center mt-2"
+                  >
+                    Tradovate API Docs <ExternalLink className="h-3 w-3 ml-1" />
+                  </a>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* cTrader Tab */}
         <TabsContent value="ctrader" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>cTrader Integration</CardTitle>
-              <CardDescription className="mt-2">
-                Use the same webhook URL format as TradingView
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex gap-2">
-                  <Input
-                    value={tvWebhookUrl}
-                    readOnly
-                    className="font-mono text-xs"
-                    data-testid="input-ctrader-webhook"
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => copyToClipboard(tvWebhookUrl, "tv")}
-                    disabled={!selectedAccountId}
-                  >
-                    {copiedTV ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  </Button>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <CardTitle>cTrader Integration</CardTitle>
+                  <CardDescription className="mt-2">
+                    Sync your cTrader trades via webhook
+                  </CardDescription>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Configure your cTrader cBot or automation to send trade data to this webhook endpoint using the same JSON format as TradingView.
-                </p>
+                <Badge variant="default">Forex / CFD</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Your cTrader Webhook URL</h3>
+                  <div className="flex gap-2">
+                    <Input
+                      value={tvWebhookUrl}
+                      readOnly
+                      className="font-mono text-xs"
+                      data-testid="input-ctrader-webhook"
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => copyToClipboard(tvWebhookUrl, "ctrader")}
+                      disabled={!selectedAccountId}
+                      data-testid="button-copy-ctrader"
+                    >
+                      {copiedUrl === "ctrader" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">cBot Integration</h3>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Create a cBot that sends HTTP POST requests to our webhook when trades open/close.
+                  </p>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`// cBot C# Example
+var json = $@"{{
+  ""ticker"": ""{Symbol.Name}"",
+  ""action"": ""{position.TradeType}"",
+  ""contracts"": {position.VolumeInUnits / 100000.0},
+  ""price"": {position.EntryPrice}
+}}";
+
+var client = new WebClient();
+client.Headers[HttpRequestHeader.ContentType] = "application/json";
+client.UploadString("YOUR_WEBHOOK_URL", json);`}</pre>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">JSON Payload Format</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Use the same JSON format as TradingView alerts:
+                  </p>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto mt-2">
+                    <pre>{`{
+  "ticker": "EURUSD",
+  "action": "buy",
+  "contracts": 0.01,
+  "price": 1.0850,
+  "sl": 1.0800,
+  "tp": 1.0900
+}`}</pre>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>

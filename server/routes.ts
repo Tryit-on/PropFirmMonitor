@@ -397,6 +397,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Tradovate Webhook endpoint (for futures trading)
+  app.post("/api/webhook/tradovate/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const { symbol, action, quantity, price, sl, tp, profitLoss, status } = req.body;
+
+      // Validate required fields
+      if (!symbol || !action || !price) {
+        return res.status(400).json({ 
+          error: "Missing required fields",
+          required: ["symbol", "action", "price"],
+        });
+      }
+
+      // Verify account exists
+      const account = await storage.getAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      // Validate numeric fields
+      const numPrice = parseFloat(price.toString());
+      const numQuantity = quantity ? parseFloat(quantity.toString()) : 1;
+      if (isNaN(numPrice) || isNaN(numQuantity)) {
+        return res.status(400).json({ error: "Invalid numeric values for price or quantity" });
+      }
+
+      // Determine trade status and direction
+      const tradeStatus = status || "open";
+      const direction = action?.toLowerCase() === "buy" || action?.toLowerCase() === "long" ? "buy" : "sell";
+
+      // Validate and normalize payload
+      const validated = insertTradeSchema.parse({
+        accountId,
+        symbol: symbol,
+        direction: direction,
+        lotSize: numQuantity.toString(),
+        entryPrice: numPrice.toString(),
+        exitPrice: req.body.exitPrice ? parseFloat(req.body.exitPrice).toString() : undefined,
+        stopLoss: sl ? parseFloat(sl).toString() : undefined,
+        takeProfit: tp ? parseFloat(tp).toString() : undefined,
+        profitLoss: profitLoss ? parseFloat(profitLoss).toString() : undefined,
+        status: tradeStatus,
+        openedAt: req.body.openedAt ? new Date(req.body.openedAt) : new Date(),
+        closedAt: req.body.closedAt ? new Date(req.body.closedAt) : undefined,
+      });
+
+      const trade = await storage.createTrade(validated);
+
+      // Update account balance if trade is closed
+      if (validated.status === "closed" && validated.profitLoss) {
+        try {
+          const profitLossValue = parseFloat(validated.profitLoss);
+          if (!isNaN(profitLossValue) && isFinite(profitLossValue)) {
+            const currentBalanceValue = parseFloat(account.currentBalance);
+            const newBalance = (currentBalanceValue + profitLossValue).toString();
+            
+            await storage.updateAccount(accountId, {
+              currentBalance: newBalance,
+            });
+          }
+        } catch (balanceError) {
+          console.error("Error updating account balance:", balanceError);
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        trade,
+        message: "Trade synced from Tradovate successfully",
+      });
+    } catch (error) {
+      console.error("Error processing Tradovate webhook:", error);
+      if (error instanceof Error && error.message.includes("parse")) {
+        return res.status(400).json({ error: "Invalid trade data format" });
+      }
+      res.status(500).json({ error: "Failed to process trade data" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
