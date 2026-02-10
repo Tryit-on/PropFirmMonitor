@@ -1,9 +1,11 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertAccountSchema, insertTradeSchema, insertChallengeSchema, insertAiWarningSchema } from "@shared/schema";
+import { insertAccountSchema, insertTradeSchema, insertChallengeSchema, insertAiWarningSchema, insertNotificationSchema, insertTeamSchema, insertTeamMemberSchema, insertTeamInviteSchema } from "@shared/schema";
+import { ZodError } from "zod";
 import { analyzeRisk } from "./openai-service";
 import { calculateAccountMetrics } from "./metrics-service";
+import { generateAdvancedAnalytics } from "./ai-analytics-service";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { getPaddleClient, isPaddleConfigured } from "./paddleClient";
 import { db } from "./db";
@@ -99,6 +101,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      try {
+        const account = await storage.getAccount(validatedData.accountId);
+        const pl = parseFloat(validatedData.profitLoss || "0");
+        await storage.createNotification({
+          type: "trade",
+          title: pl >= 0 ? "Winning Trade Logged" : "Losing Trade Logged",
+          message: `${validatedData.symbol} ${validatedData.direction} — P/L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)} on ${account?.name || "account"}`,
+          severity: pl >= 0 ? "success" : "warning",
+          accountId: validatedData.accountId,
+          read: false,
+          data: { tradeId: trade.id },
+        });
+      } catch (e) {
+        // notification creation is non-critical
+      }
+
       res.status(201).json(trade);
     } catch (error) {
       console.error("Error creating trade:", error);
@@ -218,6 +236,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           dismissed: false,
         });
         createdWarnings.push(warning);
+
+        try {
+          await storage.createNotification({
+            type: "ai_warning",
+            title: `AI Warning: ${analysis.warningType}`,
+            message: analysis.message,
+            severity: analysis.severity,
+            accountId: req.params.accountId,
+            read: false,
+            data: { warningId: warning.id },
+          });
+        } catch (e) {
+          // notification creation is non-critical
+        }
       }
 
       res.status(201).json(createdWarnings);
@@ -749,6 +781,230 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating Paddle transaction:", error);
       res.status(500).json({ error: "Failed to create checkout" });
+    }
+  });
+
+  // Notification routes
+  app.get("/api/notifications", async (_req, res) => {
+    try {
+      const notifs = await storage.getNotifications();
+      res.json(notifs);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", async (_req, res) => {
+    try {
+      const count = await storage.getUnreadNotificationCount();
+      res.json({ count });
+    } catch (error) {
+      console.error("Error getting unread count:", error);
+      res.json({ count: 0 });
+    }
+  });
+
+  app.post("/api/notifications", async (req, res) => {
+    try {
+      const validated = insertNotificationSchema.parse(req.body);
+      const notification = await storage.createNotification(validated);
+      res.status(201).json(notification);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: "Invalid notification data", details: error.errors });
+      }
+      console.error("Error creating notification:", error);
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", async (req, res) => {
+    try {
+      await storage.markNotificationRead(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ error: "Failed to mark notification read" });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", async (_req, res) => {
+    try {
+      await storage.markAllNotificationsRead();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking all notifications read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications read" });
+    }
+  });
+
+  // Team routes
+  app.get("/api/teams", async (_req, res) => {
+    try {
+      const allTeams = await storage.getTeams();
+      res.json(allTeams);
+    } catch (error) {
+      console.error("Error fetching teams:", error);
+      res.status(500).json({ error: "Failed to fetch teams" });
+    }
+  });
+
+  app.post("/api/teams", async (req, res) => {
+    try {
+      const validated = insertTeamSchema.parse(req.body);
+      const team = await storage.createTeam(validated);
+      res.status(201).json(team);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: "Invalid team data", details: error.errors });
+      }
+      console.error("Error creating team:", error);
+      res.status(500).json({ error: "Failed to create team" });
+    }
+  });
+
+  app.delete("/api/teams/:id", async (req, res) => {
+    try {
+      await storage.deleteTeam(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting team:", error);
+      res.status(500).json({ error: "Failed to delete team" });
+    }
+  });
+
+  app.get("/api/teams/:id/members", async (req, res) => {
+    try {
+      const members = await storage.getTeamMembers(req.params.id);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching team members:", error);
+      res.status(500).json({ error: "Failed to fetch team members" });
+    }
+  });
+
+  app.post("/api/teams/:id/members", async (req, res) => {
+    try {
+      const validated = insertTeamMemberSchema.omit({ teamId: true }).parse(req.body);
+      const member = await storage.addTeamMember({ ...validated, teamId: req.params.id });
+      res.status(201).json(member);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: "Invalid member data", details: error.errors });
+      }
+      console.error("Error adding team member:", error);
+      res.status(500).json({ error: "Failed to add team member" });
+    }
+  });
+
+  app.patch("/api/team-members/:id/role", async (req, res) => {
+    try {
+      const member = await storage.updateTeamMemberRole(req.params.id, req.body.role);
+      if (!member) return res.status(404).json({ error: "Member not found" });
+      res.json(member);
+    } catch (error) {
+      console.error("Error updating member role:", error);
+      res.status(500).json({ error: "Failed to update role" });
+    }
+  });
+
+  app.delete("/api/team-members/:id", async (req, res) => {
+    try {
+      await storage.removeTeamMember(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error removing team member:", error);
+      res.status(500).json({ error: "Failed to remove team member" });
+    }
+  });
+
+  app.get("/api/teams/:id/invites", async (req, res) => {
+    try {
+      const invites = await storage.getTeamInvites(req.params.id);
+      res.json(invites);
+    } catch (error) {
+      console.error("Error fetching invites:", error);
+      res.status(500).json({ error: "Failed to fetch invites" });
+    }
+  });
+
+  app.post("/api/teams/:id/invites", async (req, res) => {
+    try {
+      const validated = insertTeamInviteSchema.omit({ teamId: true }).parse(req.body);
+      const invite = await storage.createTeamInvite({ ...validated, teamId: req.params.id });
+
+      await storage.createNotification({
+        type: "team_invite",
+        title: "Team Invite Sent",
+        message: `Invited ${validated.email} to join as ${validated.role}`,
+        severity: "info",
+        accountId: null,
+        read: false,
+        data: { inviteId: invite.id },
+      });
+
+      res.status(201).json(invite);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: "Invalid invite data", details: error.errors });
+      }
+      console.error("Error creating invite:", error);
+      res.status(500).json({ error: "Failed to create invite" });
+    }
+  });
+
+  app.patch("/api/team-invites/:id", async (req, res) => {
+    try {
+      const invite = await storage.updateTeamInviteStatus(req.params.id, req.body.status);
+      if (!invite) return res.status(404).json({ error: "Invite not found" });
+      res.json(invite);
+    } catch (error) {
+      console.error("Error updating invite:", error);
+      res.status(500).json({ error: "Failed to update invite" });
+    }
+  });
+
+  // AI Analytics routes
+  app.get("/api/ai-analytics/:accountId", async (req, res) => {
+    try {
+      const reports = await storage.getAiAnalyticsReports(req.params.accountId);
+      res.json(reports);
+    } catch (error) {
+      console.error("Error fetching AI analytics reports:", error);
+      res.status(500).json({ error: "Failed to fetch reports" });
+    }
+  });
+
+  app.post("/api/ai-analytics/:accountId/generate", async (req, res) => {
+    try {
+      const account = await storage.getAccount(req.params.accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      const trades = await storage.getTrades(req.params.accountId);
+      const analysis = await generateAdvancedAnalytics(account, trades);
+
+      const report = await storage.createAiAnalyticsReport({
+        accountId: req.params.accountId,
+        reportType: "advanced",
+        summary: analysis.summary,
+        insights: {
+          tradingPatterns: analysis.tradingPatterns,
+          behavioralInsights: analysis.behavioralInsights,
+        },
+        recommendations: analysis.improvementSuggestions,
+        metrics: {
+          performanceByTimeOfDay: analysis.performanceByTimeOfDay,
+          performanceByDayOfWeek: analysis.performanceByDayOfWeek,
+        },
+      });
+
+      res.status(201).json(report);
+    } catch (error) {
+      console.error("Error generating AI analytics:", error);
+      res.status(500).json({ error: "Failed to generate analytics" });
     }
   });
 

@@ -16,7 +16,10 @@ import NewAccount from "@/pages/new-account";
 import AccountSettings from "@/pages/account-settings";
 import Integrations from "@/pages/integrations";
 import Pricing from "@/pages/pricing";
+import AiAnalytics from "@/pages/ai-analytics";
+import TeamManagement from "@/pages/team";
 import { useEffect } from "react";
+import { NotificationBell } from "@/components/notification-bell";
 
 function Router() {
   return (
@@ -28,6 +31,8 @@ function Router() {
       <Route path="/accounts" component={Accounts} />
       <Route path="/account/:id/settings" component={AccountSettings} />
       <Route path="/integrations" component={Integrations} />
+      <Route path="/ai-analytics" component={AiAnalytics} />
+      <Route path="/team" component={TeamManagement} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/settings" component={Settings} />
       <Route path="/new-account" component={NewAccount} />
@@ -56,8 +61,9 @@ function App() {
           <div className="flex h-screen w-full">
             <AppSidebar />
             <div className="flex flex-col flex-1 overflow-hidden">
-              <header className="flex items-center justify-between p-4 border-b h-16">
+              <header className="flex items-center justify-between gap-2 p-4 border-b h-16">
                 <SidebarTrigger data-testid="button-sidebar-toggle" />
+                <NotificationBell />
               </header>
               <main className="flex-1 overflow-auto">
                 <Router />
