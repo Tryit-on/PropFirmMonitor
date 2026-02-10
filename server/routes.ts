@@ -663,6 +663,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         mode: "subscription",
         success_url: `${baseUrl}/pricing?session_id={CHECKOUT_SESSION_ID}&status=success`,
         cancel_url: `${baseUrl}/pricing?status=cancelled`,
+        subscription_data: {
+          trial_period_days: 30,
+          description: "30-day free trial — you won't be charged until the trial ends.",
+        },
       };
 
       if (email) {
@@ -774,6 +778,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const transaction = await paddle.transactions.create(transactionData);
+      // Note: Paddle trial periods are configured at the price level in the Paddle dashboard.
+      // Set a 30-day trial on each subscription price in the Paddle console for consistency with Stripe.
       res.json({
         transactionId: transaction.id,
         clientToken: process.env.PADDLE_CLIENT_TOKEN,

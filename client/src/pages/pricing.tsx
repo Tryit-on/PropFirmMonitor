@@ -198,9 +198,9 @@ export default function Pricing() {
                 <Check className="h-8 w-8 text-green-600" />
               </div>
             </div>
-            <h2 className="text-xl font-semibold">Subscription Active</h2>
+            <h2 className="text-xl font-semibold">Free Trial Started</h2>
             <p className="text-sm text-muted-foreground">
-              Your subscription is now active. You have full access to all features in your plan.
+              Your 30-day free trial is now active. You have full access to all features in your plan. You won't be charged until the trial ends.
             </p>
             <Button onClick={() => window.location.href = "/"} data-testid="button-go-dashboard">
               Go to Dashboard
@@ -218,6 +218,9 @@ export default function Pricing() {
         <p className="text-sm text-muted-foreground max-w-lg mx-auto">
           Choose the plan that fits your trading needs. All plans include a risk dashboard, drawdown tracking, and lot size calculator.
         </p>
+        <Badge variant="default" className="no-default-hover-elevate no-default-active-elevate" data-testid="badge-free-trial">
+          First month free on all plans
+        </Badge>
       </div>
 
       <div className="flex justify-center">
@@ -303,6 +306,9 @@ export default function Pricing() {
                   <p className="text-xs text-muted-foreground mt-1">
                     {accountLimit === "unlimited" ? "Unlimited accounts" : `Up to ${accountLimit} account${accountLimit === "1" ? "" : "s"}`}
                   </p>
+                  <p className="text-xs font-medium text-green-600 dark:text-green-400 mt-1" data-testid={`text-trial-${tierKey}`}>
+                    30 days free, then {price ? formatPrice(price.unitAmount, price.currency) : ""}/mo
+                  </p>
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col justify-between space-y-4">
                   <ul className="space-y-2">
@@ -323,7 +329,7 @@ export default function Pricing() {
                     {checkoutPending ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     ) : null}
-                    {provider === "paddle" && !isPaddleAvailable ? "Coming Soon" : "Subscribe"}
+                    {provider === "paddle" && !isPaddleAvailable ? "Coming Soon" : "Start Free Trial"}
                   </Button>
                 </CardContent>
               </Card>
@@ -334,7 +340,7 @@ export default function Pricing() {
 
       <div className="text-center space-y-2 pt-4">
         <p className="text-xs text-muted-foreground">
-          Secure payments processed by {provider === "stripe" ? "Stripe" : "Paddle"}. Cancel anytime.
+          Secure payments processed by {provider === "stripe" ? "Stripe" : "Paddle"}. 30-day free trial on all plans. Cancel anytime before your trial ends and you won't be charged.
         </p>
         {provider === "paddle" && (
           <p className="text-xs text-muted-foreground">
