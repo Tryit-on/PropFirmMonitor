@@ -15,6 +15,7 @@ import Settings from "@/pages/settings";
 import NewAccount from "@/pages/new-account";
 import AccountSettings from "@/pages/account-settings";
 import Integrations from "@/pages/integrations";
+import Pricing from "@/pages/pricing";
 import { useEffect } from "react";
 
 function Router() {
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/accounts" component={Accounts} />
       <Route path="/account/:id/settings" component={AccountSettings} />
       <Route path="/integrations" component={Integrations} />
+      <Route path="/pricing" component={Pricing} />
       <Route path="/settings" component={Settings} />
       <Route path="/new-account" component={NewAccount} />
       <Route component={NotFound} />
