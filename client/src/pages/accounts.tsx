@@ -238,7 +238,7 @@ export default function Accounts() {
 
                 <div className="flex gap-2">
                   <Link href="/" className="flex-1">
-                    <Button variant="outline" className="w-full" size="sm" data-testid={`button-view-${account.id}`}>
+                    <Button variant="outline" className="w-full bg-primary/10 border-primary/20 text-primary" size="sm" data-testid={`button-view-${account.id}`}>
                       <Eye className="h-3 w-3 mr-2" />
                       View
                     </Button>
