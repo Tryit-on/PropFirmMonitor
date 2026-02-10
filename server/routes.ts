@@ -5,6 +5,7 @@ import { insertAccountSchema, insertTradeSchema, insertChallengeSchema, insertAi
 import { analyzeRisk } from "./openai-service";
 import { calculateAccountMetrics } from "./metrics-service";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { getPaddleClient, isPaddleConfigured } from "./paddleClient";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
 
@@ -664,6 +665,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating portal session:", error);
       res.status(500).json({ error: "Failed to create portal session" });
+    }
+  });
+
+  // Paddle: Check if configured
+  app.get("/api/paddle/status", (_req, res) => {
+    const hasApiKey = isPaddleConfigured();
+    const clientToken = process.env.PADDLE_CLIENT_TOKEN || null;
+    res.json({
+      configured: hasApiKey && !!clientToken,
+      clientToken,
+      environment: process.env.PADDLE_ENVIRONMENT || "sandbox",
+    });
+  });
+
+  // Paddle: List subscription products with prices
+  app.get("/api/paddle/products", async (_req, res) => {
+    try {
+      const paddle = getPaddleClient();
+      if (!paddle) {
+        return res.json({ products: [], configured: false });
+      }
+
+      const products: any[] = [];
+      const productCollection = paddle.products.list({ status: ["active"], include: ["prices"] });
+
+      for await (const product of productCollection) {
+        const prices = (product as any).prices || [];
+        const activePrices = prices
+          .filter((p: any) => p.status === "active")
+          .map((p: any) => ({
+            id: p.id,
+            unitAmount: parseInt(p.unitPrice?.amount || "0"),
+            currency: (p.unitPrice?.currencyCode || "GBP").toLowerCase(),
+            recurring: p.billingCycle ? {
+              interval: p.billingCycle.interval,
+              frequency: p.billingCycle.frequency,
+            } : null,
+          }));
+
+        products.push({
+          id: product.id,
+          name: product.name,
+          description: product.description || "",
+          metadata: product.customData || {},
+          prices: activePrices,
+        });
+      }
+
+      res.json({ products, configured: true });
+    } catch (error) {
+      console.error("Error fetching Paddle products:", error);
+      res.json({ products: [], configured: false });
+    }
+  });
+
+  // Paddle: Generate transaction for checkout overlay
+  app.post("/api/paddle/checkout", async (req, res) => {
+    try {
+      const paddle = getPaddleClient();
+      if (!paddle) {
+        return res.status(500).json({ error: "Paddle not configured" });
+      }
+
+      const { priceId, email } = req.body;
+      if (!priceId) {
+        return res.status(400).json({ error: "Price ID required" });
+      }
+
+      const transactionData: any = {
+        items: [{ priceId, quantity: 1 }],
+      };
+
+      if (email) {
+        transactionData.customer = { email };
+      }
+
+      const transaction = await paddle.transactions.create(transactionData);
+      res.json({
+        transactionId: transaction.id,
+        clientToken: process.env.PADDLE_CLIENT_TOKEN,
+      });
+    } catch (error) {
+      console.error("Error creating Paddle transaction:", error);
+      res.status(500).json({ error: "Failed to create checkout" });
     }
   });
 

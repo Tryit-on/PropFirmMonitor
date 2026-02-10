@@ -4,6 +4,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
+import { getPaddleClient } from './paddleClient';
 
 const app = express();
 
@@ -60,6 +61,56 @@ app.post(
       res.status(200).json({ received: true });
     } catch (error: any) {
       console.error('Webhook error:', error.message);
+      res.status(400).json({ error: 'Webhook processing error' });
+    }
+  }
+);
+
+// Paddle webhook route MUST also be registered BEFORE express.json()
+app.post(
+  '/api/paddle/webhook',
+  express.raw({ type: 'application/json' }),
+  async (req, res) => {
+    const signature = req.headers['paddle-signature'] as string;
+    const webhookSecret = process.env.PADDLE_WEBHOOK_SECRET;
+
+    if (!signature || !webhookSecret) {
+      return res.status(400).json({ error: 'Missing paddle-signature or webhook secret' });
+    }
+
+    try {
+      const paddle = getPaddleClient();
+      if (!paddle) {
+        return res.status(500).json({ error: 'Paddle not configured' });
+      }
+
+      const rawBody = Buffer.isBuffer(req.body) ? req.body.toString('utf-8') : req.body;
+      const event: any = await paddle.webhooks.unmarshal(rawBody, webhookSecret, signature);
+
+      if (event) {
+        console.log(`Paddle webhook received: ${event.eventType}`);
+
+        switch (event.eventType) {
+          case 'subscription.created':
+            console.log('Paddle subscription created:', event.data?.id);
+            break;
+          case 'subscription.updated':
+            console.log('Paddle subscription updated:', event.data?.id);
+            break;
+          case 'subscription.canceled':
+            console.log('Paddle subscription cancelled:', event.data?.id);
+            break;
+          case 'transaction.completed':
+            console.log('Paddle transaction completed:', event.data?.id);
+            break;
+          default:
+            console.log(`Unhandled Paddle event: ${event.eventType}`);
+        }
+      }
+
+      res.status(200).json({ received: true });
+    } catch (error: any) {
+      console.error('Paddle webhook error:', error.message);
       res.status(400).json({ error: 'Webhook processing error' });
     }
   }

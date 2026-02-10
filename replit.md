@@ -86,6 +86,16 @@ Preferred communication style: Simple, everyday language.
 
 ### External Dependencies
 
+**Payment Processing**
+- Dual payment provider support: Stripe (primary) + Paddle (global coverage)
+- Stripe: Managed via Replit Stripe integration (stripe-replit-sync), webhook handlers, checkout sessions
+- Paddle: @paddle/paddle-node-sdk for server API, Paddle.js client-side overlay checkout
+- Paddle acts as Merchant of Record handling VAT/sales tax globally (200+ countries)
+- Pricing page has toggle between Stripe and Paddle with fallback plans when Paddle is unconfigured
+- Environment variables: PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET, PADDLE_ENVIRONMENT (sandbox/production)
+- Three subscription tiers: Starter (£20/mo), Pro (£40/mo), Elite (£60/mo)
+- Seed scripts: server/seed-products.ts (Stripe), server/seed-paddle-products.ts (Paddle)
+
 **AI Services**
 - Replit AI Integrations providing OpenAI-compatible API (GPT models)
 - Used for real-time risk analysis based on account metrics and trading patterns
