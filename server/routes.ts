@@ -477,6 +477,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // TradeLocker Webhook endpoint
+  app.post("/api/webhook/tradelocker/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const { symbol, side, type, quantity, price, exitPrice, stopLoss, takeProfit, profitLoss, status } = req.body;
+
+      const ticker = symbol || req.body.instrument || req.body.ticker;
+      const action = side || req.body.action || req.body.direction;
+      const numPrice = parseFloat((price || req.body.entryPrice || 0).toString());
+      const numQuantity = quantity ? parseFloat(quantity.toString()) : (req.body.lotSize ? parseFloat(req.body.lotSize.toString()) : 0.01);
+
+      if (!ticker || !action || !numPrice) {
+        return res.status(400).json({
+          error: "Missing required fields",
+          required: ["symbol", "side/action", "price"],
+        });
+      }
+
+      const account = await storage.getAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      if (isNaN(numPrice) || isNaN(numQuantity)) {
+        return res.status(400).json({ error: "Invalid numeric values" });
+      }
+
+      const direction = action?.toLowerCase() === "buy" || action?.toLowerCase() === "long" ? "buy" : "sell";
+      const tradeStatus = status || "open";
+
+      const validated = insertTradeSchema.parse({
+        accountId,
+        symbol: ticker,
+        direction,
+        lotSize: numQuantity.toString(),
+        entryPrice: numPrice.toString(),
+        exitPrice: exitPrice ? parseFloat(exitPrice.toString()).toString() : undefined,
+        stopLoss: (stopLoss || req.body.sl) ? parseFloat((stopLoss || req.body.sl).toString()).toString() : undefined,
+        takeProfit: (takeProfit || req.body.tp) ? parseFloat((takeProfit || req.body.tp).toString()).toString() : undefined,
+        profitLoss: profitLoss ? parseFloat(profitLoss.toString()).toString() : undefined,
+        status: tradeStatus,
+        openedAt: req.body.openedAt ? new Date(req.body.openedAt) : new Date(),
+        closedAt: req.body.closedAt ? new Date(req.body.closedAt) : undefined,
+      });
+
+      const trade = await storage.createTrade(validated);
+
+      if (validated.status === "closed" && validated.profitLoss) {
+        try {
+          const plValue = parseFloat(validated.profitLoss);
+          if (!isNaN(plValue) && isFinite(plValue)) {
+            const currentBal = parseFloat(account.currentBalance);
+            await storage.updateAccount(accountId, {
+              currentBalance: (currentBal + plValue).toString(),
+            });
+          }
+        } catch (balanceError) {
+          console.error("Error updating account balance:", balanceError);
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        trade,
+        message: "Trade synced from TradeLocker successfully",
+      });
+    } catch (error) {
+      console.error("Error processing TradeLocker webhook:", error);
+      if (error instanceof Error && error.message.includes("parse")) {
+        return res.status(400).json({ error: "Invalid trade data format" });
+      }
+      res.status(500).json({ error: "Failed to process trade data" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

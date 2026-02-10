@@ -40,6 +40,10 @@ export default function Integrations() {
     ? `${baseUrl}/api/webhook/tradovate/${selectedAccountId}`
     : "Select an account to generate webhook URL";
 
+  const tradelockerWebhookUrl = selectedAccountId 
+    ? `${baseUrl}/api/webhook/tradelocker/${selectedAccountId}`
+    : "Select an account to generate webhook URL";
+
   const copyToClipboard = async (text: string, type: string) => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -126,11 +130,12 @@ export default function Integrations() {
       </Card>
 
       <Tabs defaultValue="mt4" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="mt4">MT4</TabsTrigger>
           <TabsTrigger value="mt5">MT5</TabsTrigger>
           <TabsTrigger value="tradingview">TradingView</TabsTrigger>
           <TabsTrigger value="tradovate">Tradovate</TabsTrigger>
+          <TabsTrigger value="tradelocker">TradeLocker</TabsTrigger>
           <TabsTrigger value="ctrader">cTrader</TabsTrigger>
         </TabsList>
 
@@ -504,6 +509,150 @@ export default function Integrations() {
                     className="text-sm text-primary hover:underline inline-flex items-center mt-2"
                   >
                     Tradovate API Docs <ExternalLink className="h-3 w-3 ml-1" />
+                  </a>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TradeLocker Tab */}
+        <TabsContent value="tradelocker" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <CardTitle>TradeLocker Integration</CardTitle>
+                  <CardDescription className="mt-2">
+                    Sync trades from TradeLocker to PropWatch via webhook
+                  </CardDescription>
+                </div>
+                <Badge variant="default">Forex / CFD / Crypto</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Your TradeLocker Webhook URL</h3>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input
+                        value={tradelockerWebhookUrl}
+                        readOnly
+                        className="font-mono text-xs"
+                        data-testid="input-tradelocker-webhook"
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => copyToClipboard(tradelockerWebhookUrl, "tradelocker")}
+                        disabled={!selectedAccountId}
+                        data-testid="button-copy-tradelocker"
+                      >
+                        {copiedUrl === "tradelocker" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Integration Methods</h3>
+                  <div className="space-y-3">
+                    <div className="bg-muted/50 p-4 rounded-md">
+                      <p className="text-sm font-medium">Option 1: TradeLocker API</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Use TradeLocker's REST API to build a custom bridge that sends trade events to this webhook URL. Requires API credentials from your broker.
+                      </p>
+                    </div>
+                    <div className="bg-muted/50 p-4 rounded-md">
+                      <p className="text-sm font-medium">Option 2: TradingView Alerts</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        If your broker supports TradeLocker with TradingView, set up TradingView alerts pointing to this webhook to track trades executed via TradeLocker.
+                      </p>
+                    </div>
+                    <div className="bg-muted/50 p-4 rounded-md">
+                      <p className="text-sm font-medium">Option 3: Manual Webhook Script</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Run a lightweight script that polls TradeLocker for new trades and forwards them to PropWatch.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Open Trade Payload</h3>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`{
+  "symbol": "EURUSD",
+  "side": "buy",
+  "quantity": 0.10,
+  "price": 1.0852,
+  "stopLoss": 1.0800,
+  "takeProfit": 1.0920,
+  "status": "open"
+}`}</pre>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Closed Trade Payload</h3>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`{
+  "symbol": "EURUSD",
+  "side": "buy",
+  "quantity": 0.10,
+  "price": 1.0852,
+  "exitPrice": 1.0910,
+  "profitLoss": 58.00,
+  "status": "closed"
+}`}</pre>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium mb-3">Python Bridge Example</h3>
+                  <div className="bg-muted p-3 rounded-md font-mono text-xs overflow-x-auto">
+                    <pre>{`import requests, time
+
+TL_API = "https://api.tradelocker.com"
+TL_TOKEN = "your_api_token"
+WEBHOOK = "YOUR_WEBHOOK_URL"
+
+headers = {"Authorization": f"Bearer {TL_TOKEN}"}
+
+while True:
+    positions = requests.get(
+        f"{TL_API}/trade/positions",
+        headers=headers
+    ).json()
+
+    for pos in positions.get("d", []):
+        requests.post(WEBHOOK, json={
+            "symbol": pos["tradableInstrument"],
+            "side": pos["side"].lower(),
+            "quantity": pos["qty"],
+            "price": pos["avgPrice"],
+            "status": "open"
+        })
+
+    time.sleep(30)`}</pre>
+                  </div>
+                </div>
+
+                <div className="bg-purple-500/10 border border-purple-500/20 rounded-md p-4">
+                  <p className="text-sm font-medium text-purple-700 dark:text-purple-400">
+                    TradeLocker API Access
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    API access is provided through your broker. Contact your broker to get TradeLocker API credentials. The API supports REST and WebSocket connections.
+                  </p>
+                  <a
+                    href="https://tradelocker.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline inline-flex items-center mt-2"
+                  >
+                    TradeLocker Website <ExternalLink className="h-3 w-3 ml-1" />
                   </a>
                 </div>
               </div>
