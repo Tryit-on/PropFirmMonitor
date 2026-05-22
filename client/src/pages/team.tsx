@@ -83,7 +83,7 @@ export default function TeamPage() {
 
   const changeRoleMutation = useMutation({
     mutationFn: async ({ memberId, role }: { memberId: string; role: string }) => {
-      await apiRequest("PATCH", `/api/teams/${selectedTeamId}/members/${memberId}`, { role });
+      await apiRequest("PATCH", `/api/team-members/${memberId}/role`, { role });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/teams/${selectedTeamId}/members`] });
@@ -96,7 +96,7 @@ export default function TeamPage() {
 
   const removeMemberMutation = useMutation({
     mutationFn: async (memberId: string) => {
-      await apiRequest("DELETE", `/api/teams/${selectedTeamId}/members/${memberId}`);
+      await apiRequest("DELETE", `/api/team-members/${memberId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/teams/${selectedTeamId}/members`] });

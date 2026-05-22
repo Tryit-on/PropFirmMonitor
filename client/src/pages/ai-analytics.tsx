@@ -50,7 +50,7 @@ export default function AiAnalytics() {
   });
 
   const { data: reports = [], isLoading: reportsLoading } = useQuery<AiAnalyticsReport[]>({
-    queryKey: ["/api/ai-analytics", selectedAccountId],
+    queryKey: [`/api/ai-analytics/${selectedAccountId}`],
     enabled: !!selectedAccountId,
   });
 
@@ -59,7 +59,7 @@ export default function AiAnalytics() {
       return await apiRequest("POST", `/api/ai-analytics/${accountId}/generate`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/ai-analytics", selectedAccountId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/ai-analytics/${selectedAccountId}`] });
       toast({ title: "Analysis Complete", description: "AI analytics report has been generated." });
     },
     onError: (error: Error) => {

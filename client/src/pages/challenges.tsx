@@ -5,7 +5,7 @@ import { AccountSelector } from "@/components/account-selector";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Calendar, Target, TrendingUp, CheckCircle2, Trophy } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Challenges() {
@@ -45,9 +45,11 @@ export default function Challenges() {
     );
   }
 
-  if (!selectedAccountId && accounts.length > 0) {
-    setSelectedAccountId(accounts[0].id);
-  }
+  useEffect(() => {
+    if (!selectedAccountId && accounts.length > 0) {
+      setSelectedAccountId(accounts[0].id);
+    }
+  }, [accounts, selectedAccountId]);
 
   return (
     <div className="p-6 space-y-6">
@@ -119,7 +121,7 @@ export default function Challenges() {
                   />
                 </div>
 
-                {activeChallenge.requirements && (
+                {!!activeChallenge.requirements && (
                   <div className="space-y-3">
                     <h3 className="font-semibold text-sm">Requirements</h3>
                     <div className="space-y-2">

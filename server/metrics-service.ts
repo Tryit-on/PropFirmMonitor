@@ -78,7 +78,7 @@ export function calculateAccountMetrics(
   // Drawdown calculations
   const dailyDrawdown = Math.abs(Math.min(dailyPL, 0));
   const dailyDrawdownPercent = maxDailyLoss > 0 ? (dailyDrawdown / maxDailyLoss) * 100 : 0;
-  const totalDrawdown = Math.abs(initialBalance - currentBalance);
+  const totalDrawdown = Math.max(0, initialBalance - currentBalance);
   const totalDrawdownPercent = maxTotalDrawdown > 0 ? (totalDrawdown / maxTotalDrawdown) * 100 : 0;
   
   // Win/Loss statistics

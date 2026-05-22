@@ -28,8 +28,8 @@ export default function Integrations() {
     ? `${baseUrl}/api/webhook/mt4/${selectedAccountId}`
     : "Select an account to generate webhook URL";
 
-  const mt5WebhookUrl = selectedAccountId 
-    ? `${baseUrl}/api/webhook/mt4/${selectedAccountId}`
+  const mt5WebhookUrl = selectedAccountId
+    ? `${baseUrl}/api/webhook/mt5/${selectedAccountId}`
     : "Select an account to generate webhook URL";
 
   const tvWebhookUrl = selectedAccountId 

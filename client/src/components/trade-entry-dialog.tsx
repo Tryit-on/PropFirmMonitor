@@ -57,6 +57,7 @@ export function TradeEntryDialog({ accountId }: TradeEntryDialogProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trades"] });
       queryClient.invalidateQueries({ queryKey: ["/api/accounts"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/metrics/${accountId}`] });
       toast({
         title: "Success",
         description: "Trade recorded successfully",

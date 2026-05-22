@@ -46,8 +46,10 @@ async function seedPaddleProducts() {
 
   for (const plan of plans) {
     try {
-      const existingProducts = await paddle.products.list({ status: ["active"] });
-      const existing = existingProducts.find((p: any) => p.name === plan.name);
+      let existing: any = null;
+      for await (const p of paddle.products.list({ status: ["active"] })) {
+        if ((p as any).name === plan.name) { existing = p; break; }
+      }
 
       if (existing) {
         console.log(`${plan.name} already exists: ${existing.id}`);

@@ -8,8 +8,6 @@ import { calculateAccountMetrics } from "./metrics-service";
 import { generateAdvancedAnalytics } from "./ai-analytics-service";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { getPaddleClient, isPaddleConfigured } from "./paddleClient";
-import { db } from "./db";
-import { sql } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Account routes
@@ -377,6 +375,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // MT5 Webhook endpoint — identical payload format to MT4
+  app.post("/api/webhook/mt5/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const { symbol, direction, lotSize, entryPrice, status } = req.body;
+
+      if (!symbol || !direction || !lotSize || !entryPrice) {
+        return res.status(400).json({
+          error: "Missing required fields",
+          required: ["symbol", "direction", "lotSize", "entryPrice"],
+        });
+      }
+
+      const account = await storage.getAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+
+      const numLotSize = parseFloat(lotSize.toString());
+      const numEntryPrice = parseFloat(entryPrice.toString());
+      if (isNaN(numLotSize) || isNaN(numEntryPrice)) {
+        return res.status(400).json({ error: "Invalid numeric values for lotSize or entryPrice" });
+      }
+
+      const validated = insertTradeSchema.parse({
+        accountId,
+        symbol,
+        direction,
+        lotSize: numLotSize.toString(),
+        entryPrice: numEntryPrice.toString(),
+        exitPrice: req.body.exitPrice ? parseFloat(req.body.exitPrice).toString() : undefined,
+        stopLoss: req.body.stopLoss ? parseFloat(req.body.stopLoss).toString() : undefined,
+        takeProfit: req.body.takeProfit ? parseFloat(req.body.takeProfit).toString() : undefined,
+        profitLoss: req.body.profitLoss ? parseFloat(req.body.profitLoss).toString() : undefined,
+        status: status || "open",
+        openedAt: req.body.openedAt ? new Date(req.body.openedAt) : new Date(),
+        closedAt: req.body.closedAt ? new Date(req.body.closedAt) : undefined,
+      });
+
+      const trade = await storage.createTrade(validated);
+
+      if (validated.status === "closed" && validated.profitLoss) {
+        try {
+          const profitLossValue = parseFloat(validated.profitLoss);
+          if (!isNaN(profitLossValue) && isFinite(profitLossValue)) {
+            const newBalance = (parseFloat(account.currentBalance) + profitLossValue).toString();
+            await storage.updateAccount(accountId, { currentBalance: newBalance });
+          }
+        } catch (balanceError) {
+          console.error("Error updating account balance:", balanceError);
+        }
+      }
+
+      res.status(201).json({ success: true, trade, message: "Trade synced successfully" });
+    } catch (error) {
+      console.error("Error processing MT5 webhook:", error);
+      if (error instanceof Error && error.message.includes("parse")) {
+        return res.status(400).json({ error: "Invalid trade data format" });
+      }
+      res.status(500).json({ error: "Failed to process trade data" });
+    }
+  });
+
   // TradingView / cTrader Webhook endpoint
   app.post("/api/webhook/tradingview/:accountId", async (req, res) => {
     try {
@@ -602,44 +663,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Stripe: List subscription products with prices
   app.get("/api/stripe/products", async (_req, res) => {
     try {
-      const result = await db.execute(sql`
-        SELECT 
-          p.id as product_id,
-          p.name as product_name,
-          p.description as product_description,
-          p.metadata as product_metadata,
-          pr.id as price_id,
-          pr.unit_amount,
-          pr.currency,
-          pr.recurring
-        FROM stripe.products p
-        LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
-        WHERE p.active = true
-        ORDER BY pr.unit_amount ASC
-      `);
+      const stripe = await getUncachableStripeClient();
 
-      const productsMap = new Map<string, any>();
-      for (const row of result.rows as any[]) {
-        if (!productsMap.has(row.product_id)) {
-          productsMap.set(row.product_id, {
-            id: row.product_id,
-            name: row.product_name,
-            description: row.product_description,
-            metadata: row.product_metadata,
-            prices: [],
-          });
-        }
-        if (row.price_id) {
-          productsMap.get(row.product_id).prices.push({
-            id: row.price_id,
-            unitAmount: row.unit_amount,
-            currency: row.currency,
-            recurring: row.recurring,
-          });
-        }
+      const [productsResponse, pricesResponse] = await Promise.all([
+        stripe.products.list({ active: true, limit: 100 }),
+        stripe.prices.list({ active: true, limit: 100 }),
+      ]);
+
+      const pricesByProduct = new Map<string, any[]>();
+      for (const price of pricesResponse.data) {
+        const productId = typeof price.product === 'string' ? price.product : price.product.id;
+        if (!pricesByProduct.has(productId)) pricesByProduct.set(productId, []);
+        pricesByProduct.get(productId)!.push({
+          id: price.id,
+          unitAmount: price.unit_amount,
+          currency: price.currency,
+          recurring: price.recurring,
+        });
       }
 
-      res.json({ products: Array.from(productsMap.values()) });
+      const products = productsResponse.data.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        metadata: p.metadata,
+        prices: (pricesByProduct.get(p.id) || []).sort((a, b) => (a.unitAmount ?? 0) - (b.unitAmount ?? 0)),
+      }));
+
+      res.json({ products });
     } catch (error) {
       console.error("Error fetching products:", error);
       res.json({ products: [] });
