@@ -21,6 +21,7 @@ export async function generateMetadata({
   if (!firm) return {};
   return {
     title: `${firm.name} Discount Code 2026 — Verified Promo Codes`,
+    alternates: { canonical: `/discounts/${firm.slug}` },
     description: `${firm.name} discount codes and promo codes. Save on your challenge fee with verified codes updated regularly.`,
   };
 }

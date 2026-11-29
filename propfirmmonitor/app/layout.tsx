@@ -4,6 +4,8 @@ import "./globals.css";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { Toaster } from "@/components/ui/sonner";
+import { JsonLd } from "@/components/seo/json-ld";
+import { SITE_URL, organizationSchema, websiteSchema } from "@/lib/aeo";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -11,6 +13,7 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "PropFirmMonitor — Compare Prop Firms, Track Drawdowns",
     template: "%s | PropFirmMonitor",
@@ -20,9 +23,11 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://propfirmmonitor.com",
+    url: SITE_URL,
     siteName: "PropFirmMonitor",
   },
+  twitter: { card: "summary", title: "PropFirmMonitor — Compare Prop Firms, Track Drawdowns" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large" } },
 };
 
 export default function RootLayout({
@@ -33,6 +38,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        <JsonLd data={[organizationSchema(), websiteSchema()]} />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

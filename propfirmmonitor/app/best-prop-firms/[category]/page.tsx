@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getAllFirms } from "@/lib/db/queries";
 import { FirmCard } from "@/components/firms/firm-card";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { itemListSchema, breadcrumbSchema } from "@/lib/aeo";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +65,7 @@ export async function generateMetadata({
   return {
     title: cfg.title,
     description: cfg.description,
+    alternates: { canonical: `/best-prop-firms/${category}` },
   };
 }
 
@@ -80,6 +83,16 @@ export default async function CategoryPage({
 
   return (
     <div className="container mx-auto max-w-7xl px-4 py-10">
+      <JsonLd
+        data={[
+          itemListSchema(cfg.title, filtered.map((f) => ({ name: f.name, path: `/firms/${f.slug}` }))),
+          breadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Best prop firms", path: "/best-prop-firms" },
+            { name: cfg.title, path: `/best-prop-firms/${category}` },
+          ]),
+        ]}
+      />
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-3">{cfg.title}</h1>
         <p className="text-muted-foreground max-w-2xl">{cfg.description}</p>

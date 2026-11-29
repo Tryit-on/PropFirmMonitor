@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { CheckCircle2, XCircle, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
+import { JsonLd, FaqSection } from "@/components/seo/json-ld";
+import { faqPageSchema, breadcrumbSchema, pairFaqs } from "@/lib/aeo";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +44,7 @@ export async function generateMetadata({
   return {
     title: `${a.name} vs ${b.name} 2026 — Which is Better?`,
     description: `Compare ${a.name} and ${b.name} side by side: drawdown rules, profit targets, payout splits, pricing, and instruments.`,
+    alternates: { canonical: `/compare/${pair}` },
   };
 }
 
@@ -82,9 +85,20 @@ export default async function FirmPairPage({
 
   const priceA = lowestPrice(firmA.challenges);
   const priceB = lowestPrice(firmB.challenges);
+  const faqs = pairFaqs(firmA, firmB);
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10">
+      <JsonLd
+        data={[
+          ...(faqs.length ? [faqPageSchema(faqs)] : []),
+          breadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Compare", path: "/compare" },
+            { name: `${firmA.name} vs ${firmB.name}`, path: `/compare/${pair}` },
+          ]),
+        ]}
+      />
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">
           {firmA.name} vs {firmB.name}
@@ -158,6 +172,7 @@ export default async function FirmPairPage({
           Compare in full comparison tool →
         </ButtonLink>
       </div>
+      <FaqSection faqs={faqs} />
     </div>
   );
 }

@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button-link";
+import { JsonLd, FaqSection } from "@/components/seo/json-ld";
+import { faqPageSchema, type Faq } from "@/lib/aeo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -44,9 +47,37 @@ const FEATURES = [
   },
 ];
 
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
+const FAQS: Faq[] = [
+  {
+    q: "What is PropFirmMonitor?",
+    a: "PropFirmMonitor is an independent comparison site for prop trading firms. It lists each firm's evaluation rules, drawdown limits, profit split, challenge pricing, verified discount codes and crowd-sourced payout reports so traders can compare firms side by side.",
+  },
+  {
+    q: "How does PropFirmMonitor compare prop firms?",
+    a: "Each firm is stored with the same set of fields: max and daily drawdown, profit targets, evaluation model, trading-day rules, profit split, payout frequency, instruments, leverage and challenge prices by account size. You can filter and compare firms on any of them, or take the Find My Firm quiz for a ranked shortlist.",
+  },
+  {
+    q: "Are the discount codes verified?",
+    a: "PropFirmMonitor only shows discount codes that are marked verified and have not expired.",
+  },
+  {
+    q: "How are payout reputation scores calculated?",
+    a: "Payout reputation is based on verified, crowd-sourced payout reports submitted by traders, including whether the payout was paid, delayed or denied and how many days it took.",
+  },
+  {
+    q: "Does PropFirmMonitor earn money from firms?",
+    a: "Some outbound links are affiliate links, so PropFirmMonitor may earn a commission if you buy a challenge through them. This is disclosed next to the links.",
+  },
+];
+
 export default function HomePage() {
   return (
     <div className="flex flex-col">
+      <JsonLd data={faqPageSchema(FAQS)} />
       {/* Hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-emerald-950/20 to-background py-20 md:py-32">
         <div className="container mx-auto max-w-7xl px-4 text-center">
@@ -100,6 +131,9 @@ export default function HomePage() {
           </ButtonLink>
         </div>
       </section>
+      <div className="container mx-auto max-w-3xl px-4 pb-16">
+        <FaqSection faqs={FAQS} />
+      </div>
     </div>
   );
 }

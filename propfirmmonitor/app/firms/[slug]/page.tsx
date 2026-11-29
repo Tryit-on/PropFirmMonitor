@@ -16,6 +16,8 @@ import Link from "next/link";
 import { CheckCircle2, XCircle, ExternalLink, Tag, Shield } from "lucide-react";
 import { format } from "date-fns";
 import type { Metadata } from "next";
+import { JsonLd, FaqSection } from "@/components/seo/json-ld";
+import { SITE_URL, faqPageSchema, breadcrumbSchema, firmFaqs } from "@/lib/aeo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,7 @@ export async function generateMetadata({
   return {
     title: `${firm.name} Review 2026 — Rules, Pricing & Discounts`,
     description: `${firm.name} prop firm review: ${firm.details?.evaluationModel} evaluation, ${firm.details?.maxDrawdownPct}% max drawdown, ${firm.details?.payoutSplitPct}% profit split. Latest discount codes and payout reports.`,
+    alternates: { canonical: `/firms/${firm.slug}` },
   };
 }
 
@@ -79,9 +82,32 @@ export default async function FirmDetailPage({
     (c) => c.isVerified && (!c.expiresAt || new Date(c.expiresAt) > new Date())
   ) ?? [];
   const recentPayouts = firm.payoutReports?.slice(0, 10) ?? [];
+  const faqs = firmFaqs(firm, activeCodes.length);
+  const summary = d
+    ? `${firm.name} is a prop trading firm${d.headquartersCountry ? ` based in ${d.headquartersCountry}` : ""} offering a ${d.evaluationModel} evaluation${d.maxDrawdownPct ? `, a ${d.maxDrawdownPct}% max drawdown` : ""}${d.payoutSplitPct ? ` and a ${d.payoutSplitPct}% profit split` : ""}.`
+    : null;
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10">
+      <JsonLd
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: firm.name,
+            description: summary ?? `${firm.name} prop trading firm.`,
+            ...(d?.founded ? { foundingDate: String(d.founded) } : {}),
+            ...(d?.headquartersCountry ? { address: { "@type": "PostalAddress", addressCountry: d.headquartersCountry } } : {}),
+            url: `${SITE_URL}/firms/${firm.slug}`,
+          },
+          ...(faqs.length ? [faqPageSchema(faqs)] : []),
+          breadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Firms", path: "/firms" },
+            { name: firm.name, path: `/firms/${firm.slug}` },
+          ]),
+        ]}
+      />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
@@ -96,6 +122,7 @@ export default async function FirmDetailPage({
               </Badge>
             )}
           </div>
+          {summary && <p className="text-sm mb-1">{summary}</p>}
           <p className="text-muted-foreground">
             {d?.headquartersCountry && `Based in ${d.headquartersCountry}`}
             {d?.founded && ` · Founded ${d.founded}`}
@@ -354,6 +381,7 @@ export default async function FirmDetailPage({
           </Card>
         </div>
       </div>
+      <FaqSection title={`${firm.name} FAQ`} faqs={faqs} />
     </div>
   );
 }

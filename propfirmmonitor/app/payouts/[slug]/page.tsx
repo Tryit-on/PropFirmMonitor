@@ -23,6 +23,7 @@ export async function generateMetadata({
   if (!firm) return {};
   return {
     title: `${firm.name} Payout Reviews 2026 — Is ${firm.name} Paying Out?`,
+    alternates: { canonical: `/payouts/${firm.slug}` },
     description: `Real ${firm.name} payout reports from traders. See if ${firm.name} is paying out, how fast, and what other traders have experienced.`,
   };
 }
